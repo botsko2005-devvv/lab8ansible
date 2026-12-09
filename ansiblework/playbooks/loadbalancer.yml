@@ -1,0 +1,52 @@
+---
+# Playbook налаштовує балансир навантаження nginx
+# Виконується тільки на вузлах групи [loadbalancer] з інвентаря (lb01)
+- hosts: loadbalancer
+  # Виконувати завдання з правами root (sudo)
+  become: true
+  tasks:
+    # Встановлює nginx (модуль apt)
+    - name: install nginx
+      apt:
+        name: nginx
+        state: present      # present = має бути встановлений
+        update_cache: yes   # перед цим оновити список пакетів (apt update)
+
+    # Запускає nginx і вмикає автозапуск
+    - name: start nginx
+      service:
+        name: nginx
+        state: started      # служба має працювати
+        enabled: yes        # запускатися при старті системи
+
+    # Заповнює шаблон Jinja2 даними з інвентаря і кладе готовий конфіг на lb01
+    - name: configure nginx
+      template:
+        src: templates/nginx.conf.j2           # шаблон на керуючому вузлі
+        dest: /etc/nginx/sites-available/test  # куди покласти на lb01
+        mode: "0644"                           # права доступу до файлу
+      notify: restart nginx                    # якщо файл змінився, викликати обробник
+
+    # Видаляє стандартний сайт nginx, щоб він не заважав нашому
+    - name: delete old link
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent       # absent = файл має бути видалений
+      notify: restart nginx
+
+    # Вмикає наш сайт: створює символічне посилання в sites-enabled
+    - name: activate test site
+      file:
+        src: /etc/nginx/sites-available/test   # на що вказує посилання
+        dest: /etc/nginx/sites-enabled/test    # саме посилання
+        state: link                            # link = символічне посилання
+      notify: restart nginx
+
+  # Обробники виконуються лише якщо завдання з notify щось змінили
+  handlers:
+    # Перезапускає nginx, щоб він прочитав нову конфігурацію
+    # Виконується один раз у кінці, навіть якщо його викликали кілька завдань
+    - name: restart nginx
+      service:
+        name: nginx
+        state: restarted
