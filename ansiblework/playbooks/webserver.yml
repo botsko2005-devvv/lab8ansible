@@ -1,0 +1,67 @@
+---
+# ПЛЕЙ 1: спільне налаштування для обох веб-серверів
+# Виконується на всіх вузлах групи [webserver] (app01 і app02)
+- hosts: webserver
+  # Виконувати завдання з правами root (sudo)
+  become: true
+  tasks:
+    # Встановлює веб-сервер Apache
+    - name: install apache
+      apt:
+        name: apache2
+        state: present      # present = має бути встановлений
+        update_cache: yes   # перед цим оновити список пакетів (apt update)
+
+    # Видаляє стандартну сторінку Apache, щоб замінити її своєю
+    - name: deleted index.html
+      file:
+        path: /var/www/html/index.html
+        state: absent       # absent = файл має бути видалений
+      notify: restart apache2   # якщо файл видалено, викликати обробник
+
+  # Обробники виконуються лише якщо завдання з notify щось змінили
+  handlers:
+    # Перезапускає Apache, щоб зміни набули чинності
+    - name: restart apache2
+      service:
+        name: apache2
+        state: restarted
+
+# ПЛЕЙ 2: власна сторінка тільки для app01
+- hosts: app01
+  become: true
+  tasks:
+    # Створює index.html із текстом "Hello from Server 1!"
+    # Різний текст на серверах потрібен, щоб бачити чергування при балансуванні
+    - name: set up index.html for first web server
+      copy:
+        content: "<html><header><title>Welcome to Server 1</title></header><body>Hello from Server 1!</body></html>"
+        dest: /var/www/html/index.html   # куди записати файл на app01
+        mode: "0644"                     # права доступу до файлу
+      notify: restart apache2            # якщо файл змінився, викликати обробник
+
+  handlers:
+    # Перезапуск Apache після зміни сторінки
+    - name: restart apache2
+      service:
+        name: apache2
+        state: restarted
+
+# ПЛЕЙ 3: власна сторінка тільки для app02
+- hosts: app02
+  become: true
+  tasks:
+    # Створює index.html із текстом "Hello from Server 2!"
+    - name: set up index.html for second web server
+      copy:
+        content: "<html><header><title>Welcome to Server 2</title></header><body>Hello from Server 2!</body></html>"
+        dest: /var/www/html/index.html   # куди записати файл на app02
+        mode: "0644"                     # права доступу до файлу
+      notify: restart apache2            # якщо файл змінився, викликати обробник
+
+  handlers:
+    # Перезапуск Apache після зміни сторінки
+    - name: restart apache2
+      service:
+        name: apache2
+        state: restarted
