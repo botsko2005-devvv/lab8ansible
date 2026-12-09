@@ -1,0 +1,18 @@
+# Інвентар Ansible: список машин, якими керує Ansible, розбитий на групи
+# Назва групи пишеться в квадратних дужках, під нею перелічені вузли
+
+# Група з керуючим вузлом (машина, на якій встановлено Ansible)
+[controller]
+# ansible_connection=local: підключатися до себе локально, без SSH
+control ansible_connection=local
+
+# Група з балансиром навантаження (контейнер lb01 з nginx)
+[loadbalancer]
+# ansible_user=root: SSH-користувач, під яким Ansible заходить на вузол
+lb01 ansible_user=root
+
+# Група з веб-серверами (контейнери app01 і app02 з Apache)
+# Саме цю групу бере шаблон nginx.conf.j2 (groups.webserver)
+[webserver]
+app01 ansible_user=root
+app02 ansible_user=root
